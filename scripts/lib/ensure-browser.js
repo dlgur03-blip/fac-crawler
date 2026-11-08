@@ -74,6 +74,10 @@ async function spawnDetached(puppeteer, profileDir, { headless = false } = {}) {
     '--disable-blink-features=AutomationControlled',
     '--lang=ko-KR',
     '--window-size=1150,950',
+    // 로컬 기기 탐색(Cast·mDNS) 차단 — Bonjour mdnsNSP.dll 보안 경고창이 뜨는 것을 막는다
+    // (shared-browser.ts 와 같은 규칙. 한쪽을 고치면 다른 쪽도 고쳐야 한다)
+    '--disable-features=MediaRouter,DialMediaRouteProvider',
+    '--disable-background-networking',
     '--window-position=100,50',
     'about:blank',
   ];

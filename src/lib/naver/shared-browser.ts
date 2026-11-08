@@ -161,6 +161,14 @@ async function spawnDetachedChrome(): Promise<void> {
     '--disable-blink-features=AutomationControlled',
     '--lang=ko-KR',
     '--window-size=1280,1024',
+    // 로컬 기기 탐색(Cast·mDNS)을 끈다 (2026-11-07).
+    //
+    // 이 PC에는 Bonjour 의 mdnsNSP.dll(2015년 파일)이 Winsock 이름 공급자로 등록돼 있는데,
+    // 윈도우 보안 설정이 그 DLL 로드를 막는다. 크롬이 켜질 때마다
+    // "이 모듈은 현재 보안 설정으로 로드할 수 없습니다" 창이 하나씩 떠서 쌓였다.
+    // 수집·재업에 기기 탐색은 전혀 쓰지 않으므로 꺼 두는 편이 맞다.
+    '--disable-features=MediaRouter,DialMediaRouteProvider',
+    '--disable-background-networking',
     'about:blank',
   ];
   if (shouldRunHeadless()) args.push('--headless=new');

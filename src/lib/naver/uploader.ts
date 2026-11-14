@@ -1182,6 +1182,22 @@ ${payload.content}
         // 툴바의 사진 업로드 버튼 (.se-image-toolbar-button) 대기 및 클릭
         const imageBtnSelector = '.se-image-toolbar-button';
         await page.waitForSelector(imageBtnSelector, { timeout: 10000 });
+
+        /**
+         * 파일 선택창을 **가로챈다.** (2026-11-14)
+         *
+         * 이 버튼을 누르면 네이버 에디터가 `input.click()` 을 불러 **윈도우 "열기" 창**이
+         * 열린다. 그런데 파일은 아래에서 input 에 직접 넣으므로 그 창은 쓰이지 않고
+         * **닫히지도 않는다.** 재업 한 건마다 하나씩 남아 화면에 쌓였다
+         * (2026-11-14 확인 시 4개, 사용자에게는 "크롬 창에 폴더가 떠 있다"로 보였다).
+         *
+         * waitForFileChooser 를 **클릭 전에** 걸어 두면 puppeteer 가 CDP 로 파일 선택창을
+         * 가로채므로 OS 창이 아예 열리지 않는다. 가로챈 것으로 파일을 바로 넘긴다.
+         */
+        const chooserPromise = page
+          .waitForFileChooser({ timeout: 10000 })
+          .catch(() => null);
+
         console.log('[Uploader] 사진 툴바 버튼 클릭 시도...');
         await page.evaluate((sel) => {
           const el = document.querySelector(sel) as HTMLElement;
@@ -1192,19 +1208,30 @@ ${payload.content}
           }
         }, imageBtnSelector);
 
-        // 동적으로 생성되는 파일 인풋 대기
-        const fileInputSelector = 'input[type="file"], .input_file, #file_select';
-        await page.waitForSelector(fileInputSelector, { timeout: 10000 });
-        const fileInput = await page.$(fileInputSelector);
-        if (fileInput) {
-          await (fileInput as any).uploadFile(...localImagePaths);
-          await new Promise((resolve) => setTimeout(resolve, 7000)); // 이미지 업로드 완료 및 본문 삽입 대기 시간 넉넉히 부여
-          console.log('[Uploader] 이미지 업로드 완료!');
+        const chooser = await chooserPromise;
+        if (chooser) {
+          await chooser.accept(localImagePaths);
+          await new Promise((resolve) => setTimeout(resolve, 7000)); // 업로드·본문 삽입 대기
+          console.log(`[Uploader] 이미지 업로드 완료! (파일 선택창 가로채기 ${localImagePaths.length}장)`);
         } else {
-          console.warn('[Uploader] 이미지 파일 업로드 인풋 요소를 찾지 못했습니다.');
+          // 가로채지 못한 경우(에디터가 input 을 미리 만들어 둔 경우 등)는 기존 방식으로
+          const fileInputSelector = 'input[type="file"], .input_file, #file_select';
+          await page.waitForSelector(fileInputSelector, { timeout: 10000 });
+          const fileInput = await page.$(fileInputSelector);
+          if (fileInput) {
+            await (fileInput as any).uploadFile(...localImagePaths);
+            await new Promise((resolve) => setTimeout(resolve, 7000));
+            console.log('[Uploader] 이미지 업로드 완료! (input 직접 주입)');
+          } else {
+            console.warn('[Uploader] 이미지 파일 업로드 인풋 요소를 찾지 못했습니다.');
+          }
         }
       } catch (imgErr) {
         console.error('[Uploader] 이미지 업로드 중 에러 발생:', imgErr);
+      } finally {
+        // 가로채기에 실패해 OS 창이 열렸을 수도 있다 — 남아 있으면 Esc 로 닫는다.
+        // 창이 떠 있으면 다음 작업의 클릭을 가로채므로 반드시 정리한다.
+        await page.keyboard.press('Escape').catch(() => {});
       }
     }
 

@@ -643,12 +643,21 @@ async function resolveTargetBoardName(page: Page, productId?: string): Promise<B
     }
 
     const name = await page.evaluate(() => {
-      const el = document.querySelector('.tit_menu');
-      if (!el) return null;
-      // .tit_menu 텍스트는 "실시간>프랜치캣.게스.티파니.엘리콘앱 열기" 처럼 끝에 '앱 열기'가 붙는다.
-      // 게시판명 자체가 <a> 안에 들어있으므로 a/button을 지우면 이름까지 날아간다 — 꼬리만 떼어낸다.
-      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      const cleaned = text.replace(/앱\s*열기\s*$/, '').trim();
+      const root = document.querySelector('.tit_menu');
+      if (!root) return null;
+      const norm = (s: string | null | undefined) => (s || '').replace(/\s+/g, ' ').trim();
+
+      // 1순위: 게시판명만 담긴 요소. (2026-12-11 확인한 구조)
+      //   <div class="tit_menu"><a class="border_name"><span class="ellip">실시간>…</span><svg/></a><!----></div>
+      //   비어 있는 <!----> 자리에 앱 유도 버튼이 끼어든다. 예전엔 "앱 열기", 12/3 무렵부터는 "카페앱".
+      //   .tit_menu 전체 글자를 읽었더니 "…키즈 카페앱" 이 되어 게시판을 못 찾고 재업 25건이 멈췄다.
+      const exact = norm((root.querySelector('.ellip') || root.querySelector('.border_name'))?.textContent);
+      if (exact) return exact;
+
+      // 폴백: 구조가 또 바뀌었을 때 — 전체 글자에서 앱 유도 꼬리를 뗀다
+      const cleaned = norm(root.textContent)
+        .replace(/\s*(카페\s*)?앱(\s*(열기|으로\s*보기|에서\s*보기))?\s*$/, '')
+        .trim();
       return cleaned || null;
     });
 

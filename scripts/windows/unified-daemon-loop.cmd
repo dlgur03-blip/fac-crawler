@@ -1,25 +1,28 @@
 @echo off
 rem ============================================================
-rem FACTORIES 통합 데몬 무한 재시작 래퍼 (윈도우용)  2026-10-31 신설
+rem FACTORIES unified daemon (crawl + repost) auto-restart wrapper
 rem
-rem 수집(크롤)과 재업(끌올)을 한 프로세스에서 번갈아 돌린다.
-rem 전에는 데몬이 둘이었고 각자 크롬 프로필을 갖고 같은 계정으로 따로 로그인했다.
-rem 네이버 입장에서 한 아이디가 기기 두 대로 접속하는 모양이라 보호조치를 불렀다.
+rem - Restarts the daemon 10 seconds after it exits.
+rem - Chrome is launched detached, so the logged-in window survives a daemon crash.
+rem - Log: unified-daemon.log in the fac-crawler root.
+rem - Launched at logon by Startup\FACTORIES-UnifiedDaemon.cmd
 rem
-rem - 데몬이 죽으면 10초 후 자동 재시작
-rem - 크롬은 분리 실행(detached)이라 데몬이 죽어도 로그인된 창은 살아 있다
-rem - 로그: 프로젝트 루트의 unified-daemon.log
-rem - 작업 스케줄러(install-unified-task.ps1)가 로그온 시 이 파일을 실행
+rem KEEP THIS FILE ASCII-ONLY WITH CRLF LINE ENDINGS. NO chcp.
+rem   2026-12-11: the old version had Korean text, LF endings and "chcp 65001".
+rem   cmd misparsed it ("'-daemon' is not recognized"), the wait also failed,
+rem   and it spun every 0.1s filling the log. %~dp0 resolves the Korean
+rem   project path correctly, so no non-ASCII literal is needed here.
 rem
-rem 주의: 옛 작업(FACTORIES-CrawlerDaemon / FACTORIES-PosterDaemon)은 반드시 꺼야 한다.
-rem       같이 돌면 같은 계정으로 세 군데서 접속하게 된다.
+rem Do not run the old FACTORIES-CrawlerDaemon / FACTORIES-PosterDaemon tasks
+rem at the same time (same Naver account from several places).
 rem ============================================================
-chcp 65001 >nul
 cd /d "%~dp0..\.."
+if errorlevel 1 exit /b 1
 
 :loop
-echo [%date% %time%] ===== 통합 데몬 시작 (수집+재업) ===== >> unified-daemon.log
+echo [%date% %time%] ===== unified daemon start (crawl+repost) ===== >> unified-daemon.log
 call npm run unified-daemon >> unified-daemon.log 2>&1
-echo [%date% %time%] 데몬 종료됨 - 10초 후 자동 재시작 >> unified-daemon.log
-timeout /t 10 /nobreak >nul
+echo [%date% %time%] daemon exited (code %errorlevel%) - restarting in 10s >> unified-daemon.log
+rem ping instead of timeout: timeout fails when there is no interactive console
+ping -n 11 127.0.0.1 >nul
 goto loop

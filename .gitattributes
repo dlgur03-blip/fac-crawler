@@ -1,0 +1,3 @@
+# Windows 배치 파일은 CRLF 여야 cmd 가 제대로 읽는다 (2026-12-11 래퍼 무한반복 사고)
+*.cmd text eol=crlf
+*.bat text eol=crlf
